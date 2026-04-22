@@ -6,16 +6,8 @@ import { CreateTeacherBody, UpdateTeacherBody } from "@workspace/api-zod";
 const router: IRouter = Router();
 
 function serialize(t: typeof teachersTable.$inferSelect) {
-  return {
-    id: t.id,
-    firstName: t.firstName,
-    lastName: t.lastName,
-    email: t.email,
-    phone: t.phone,
-    specialty: t.specialty,
-    hireDate: t.hireDate,
-    createdAt: t.createdAt.toISOString(),
-  };
+  const { createdAt, ...rest } = t;
+  return { ...rest, createdAt: createdAt.toISOString() };
 }
 
 router.get("/teachers", async (_req, res) => {

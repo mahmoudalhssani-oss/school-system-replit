@@ -1,22 +1,18 @@
-import React, { useState } from "react";
-import { 
-  useListTeachers, 
-  useCreateTeacher, 
-  useUpdateTeacher, 
+import { useState } from "react";
+import {
+  useListTeachers,
+  useCreateTeacher,
+  useUpdateTeacher,
   useDeleteTeacher,
-  getListTeachersQueryKey
+  getListTeachersQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -43,26 +39,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const teacherSchema = z.object({
-  firstName: z.string().min(1, "الاسم الأول مطلوب"),
-  lastName: z.string().min(1, "الاسم الأخير مطلوب"),
-  specialty: z.string().min(1, "التخصص مطلوب"),
-  hireDate: z.string().min(1, "تاريخ التعيين مطلوب"),
-  email: z.string().email("البريد الإلكتروني غير صالح").optional().or(z.literal("")),
-  phone: z.string().optional().or(z.literal("")),
-});
-
-type TeacherFormValues = z.infer<typeof teacherSchema>;
+import {
+  TeacherForm,
+  useTeacherForm,
+  cleanTeacherPayload,
+  teacherDefaults,
+  type TeacherFormValues,
+} from "@/components/teacher/TeacherForm";
 
 export default function Teachers() {
   const queryClient = useQueryClient();
@@ -71,82 +55,75 @@ export default function Teachers() {
 
   const { data: teachers, isLoading } = useListTeachers();
 
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: getListTeachersQueryKey() });
+
   const createMutation = useCreateTeacher({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListTeachersQueryKey() });
+        invalidate();
         toast.success("تم إضافة المعلم بنجاح");
         setIsCreateOpen(false);
+        createForm.reset(teacherDefaults);
       },
-      onError: () => toast.error("حدث خطأ أثناء إضافة المعلم"),
-    }
+      onError: (e: any) =>
+        toast.error(e?.response?.data?.error || "حدث خطأ أثناء إضافة المعلم"),
+    },
   });
 
   const updateMutation = useUpdateTeacher({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListTeachersQueryKey() });
+        invalidate();
         toast.success("تم تحديث بيانات المعلم بنجاح");
         setEditingTeacher(null);
       },
-      onError: () => toast.error("حدث خطأ أثناء تحديث البيانات"),
-    }
+      onError: (e: any) =>
+        toast.error(e?.response?.data?.error || "حدث خطأ أثناء التحديث"),
+    },
   });
 
   const deleteMutation = useDeleteTeacher({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListTeachersQueryKey() });
+        invalidate();
         toast.success("تم حذف المعلم بنجاح");
       },
       onError: () => toast.error("حدث خطأ أثناء الحذف"),
-    }
-  });
-
-  const form = useForm<TeacherFormValues>({
-    resolver: zodResolver(teacherSchema),
-    defaultValues: {
-      firstName: "",
-      lastName: "",
-      specialty: "",
-      hireDate: format(new Date(), "yyyy-MM-dd"),
-      email: "",
-      phone: "",
     },
   });
 
-  const editForm = useForm<TeacherFormValues>({
-    resolver: zodResolver(teacherSchema),
-  });
+  const createForm = useTeacherForm();
+  const editForm = useTeacherForm();
 
   const onSubmitCreate = (data: TeacherFormValues) => {
-    createMutation.mutate({ data });
+    createMutation.mutate({ data: cleanTeacherPayload(data) as any });
   };
 
   const onSubmitEdit = (data: TeacherFormValues) => {
     if (editingTeacher) {
-      updateMutation.mutate({ id: editingTeacher.id, data });
+      updateMutation.mutate({
+        id: editingTeacher.id,
+        data: cleanTeacherPayload(data) as any,
+      });
     }
   };
 
   const handleEditClick = (teacher: any) => {
     setEditingTeacher(teacher);
-    editForm.reset({
-      firstName: teacher.firstName,
-      lastName: teacher.lastName,
-      specialty: teacher.specialty,
-      hireDate: teacher.hireDate.split("T")[0],
-      email: teacher.email || "",
-      phone: teacher.phone || "",
-    });
-  };
-
-  const handleDeleteClick = (id: number) => {
-    deleteMutation.mutate({ id });
+    const filled: TeacherFormValues = { ...teacherDefaults };
+    for (const k of Object.keys(filled) as (keyof TeacherFormValues)[]) {
+      const v = teacher[k];
+      if (v !== null && v !== undefined) {
+        (filled as any)[k] = typeof v === "number" ? v : String(v);
+      }
+    }
+    if (filled.hireDate) filled.hireDate = filled.hireDate.split("T")[0];
+    editForm.reset(filled);
   };
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6"
@@ -154,7 +131,9 @@ export default function Teachers() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">قائمة المعلمين</h1>
-          <p className="text-muted-foreground mt-1">إدارة بيانات المعلمين وتخصصاتهم.</p>
+          <p className="text-muted-foreground mt-1">
+            إدارة بيانات المعلمين الشخصية والوظيفية والعلمية.
+          </p>
         </div>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
@@ -164,99 +143,19 @@ export default function Teachers() {
               إضافة معلم
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" dir="rtl">
+          <DialogContent
+            className="max-w-4xl max-h-[90vh] overflow-y-auto"
+            dir="rtl"
+          >
             <DialogHeader>
-              <DialogTitle>إضافة معلم جديد</DialogTitle>
+              <DialogTitle>إضافة معلم جديد - بطاقة بيانات شاملة</DialogTitle>
             </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmitCreate)} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="firstName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الاسم الأول</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="lastName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الاسم الأخير</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="specialty"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>التخصص</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="hireDate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>تاريخ التعيين</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>البريد الإلكتروني</FormLabel>
-                        <FormControl>
-                          <Input type="email" {...field} dir="ltr" className="text-right" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="phone"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>رقم الهاتف</FormLabel>
-                        <FormControl>
-                          <Input {...field} dir="ltr" className="text-right" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className="flex justify-end pt-4">
-                  <Button type="submit" disabled={createMutation.isPending}>
-                    {createMutation.isPending ? "جاري الحفظ..." : "حفظ"}
-                  </Button>
-                </div>
-              </form>
-            </Form>
+            <TeacherForm
+              form={createForm}
+              onSubmit={onSubmitCreate}
+              isPending={createMutation.isPending}
+              submitLabel="حفظ المعلم"
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -266,36 +165,49 @@ export default function Teachers() {
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead className="text-right">الاسم</TableHead>
-              <TableHead className="text-right">التخصص</TableHead>
+              <TableHead className="text-right">الإختصاص</TableHead>
+              <TableHead className="text-right">الرقم الوطني</TableHead>
+              <TableHead className="text-right">الفئة</TableHead>
               <TableHead className="text-right">تاريخ التعيين</TableHead>
               <TableHead className="text-right">الهاتف</TableHead>
-              <TableHead className="text-right w-[150px]">الإجراءات</TableHead>
+              <TableHead className="text-right w-[120px]">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-8 w-20" /></TableCell>
+                  {Array.from({ length: 7 }).map((__, j) => (
+                    <TableCell key={j}>
+                      <Skeleton className="h-4 w-24" />
+                    </TableCell>
+                  ))}
                 </TableRow>
               ))
             ) : teachers?.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                <TableCell
+                  colSpan={7}
+                  className="h-32 text-center text-muted-foreground"
+                >
                   لا يوجد معلمون مسجلون
                 </TableCell>
               </TableRow>
             ) : (
-              teachers?.map((teacher) => (
-                <TableRow key={teacher.id} className="hover:bg-muted/30 transition-colors">
+              teachers?.map((teacher: any) => (
+                <TableRow
+                  key={teacher.id}
+                  className="hover:bg-muted/30 transition-colors"
+                >
                   <TableCell className="font-medium">
-                    {teacher.firstName} {teacher.lastName}
+                    {teacher.fullTripleName ||
+                      `${teacher.firstName} ${teacher.lastName}`}
                   </TableCell>
                   <TableCell>{teacher.specialty}</TableCell>
+                  <TableCell dir="ltr" className="text-right">
+                    {teacher.nationalNumber || "-"}
+                  </TableCell>
+                  <TableCell>{teacher.category || "-"}</TableCell>
                   <TableCell dir="ltr" className="text-right">
                     {format(new Date(teacher.hireDate), "yyyy/MM/dd")}
                   </TableCell>
@@ -304,118 +216,41 @@ export default function Teachers() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Dialog open={editingTeacher?.id === teacher.id} onOpenChange={(open) => !open && setEditingTeacher(null)}>
+                      <Dialog
+                        open={editingTeacher?.id === teacher.id}
+                        onOpenChange={(open) => !open && setEditingTeacher(null)}
+                      >
                         <DialogTrigger asChild>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10"
                             onClick={() => handleEditClick(teacher)}
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" dir="rtl">
+                        <DialogContent
+                          className="max-w-4xl max-h-[90vh] overflow-y-auto"
+                          dir="rtl"
+                        >
                           <DialogHeader>
                             <DialogTitle>تعديل بيانات المعلم</DialogTitle>
                           </DialogHeader>
-                          <Form {...editForm}>
-                            <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4">
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <FormField
-                                  control={editForm.control}
-                                  name="firstName"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>الاسم الأول</FormLabel>
-                                      <FormControl>
-                                        <Input {...field} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={editForm.control}
-                                  name="lastName"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>الاسم الأخير</FormLabel>
-                                      <FormControl>
-                                        <Input {...field} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={editForm.control}
-                                  name="specialty"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>التخصص</FormLabel>
-                                      <FormControl>
-                                        <Input {...field} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={editForm.control}
-                                  name="hireDate"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>تاريخ التعيين</FormLabel>
-                                      <FormControl>
-                                        <Input type="date" {...field} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={editForm.control}
-                                  name="email"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>البريد الإلكتروني</FormLabel>
-                                      <FormControl>
-                                        <Input type="email" {...field} dir="ltr" className="text-right" />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={editForm.control}
-                                  name="phone"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>رقم الهاتف</FormLabel>
-                                      <FormControl>
-                                        <Input {...field} dir="ltr" className="text-right" />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                              </div>
-                              <div className="flex justify-end pt-4">
-                                <Button type="submit" disabled={updateMutation.isPending}>
-                                  {updateMutation.isPending ? "جاري الحفظ..." : "حفظ التعديلات"}
-                                </Button>
-                              </div>
-                            </form>
-                          </Form>
+                          <TeacherForm
+                            form={editForm}
+                            onSubmit={onSubmitEdit}
+                            isPending={updateMutation.isPending}
+                            submitLabel="حفظ التعديلات"
+                          />
                         </DialogContent>
                       </Dialog>
 
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -425,14 +260,18 @@ export default function Teachers() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>تأكيد الحذف</AlertDialogTitle>
                             <AlertDialogDescription>
-                              هل أنت متأكد من حذف المعلم "{teacher.firstName} {teacher.lastName}"؟ لا يمكن التراجع عن هذا الإجراء.
+                              هل أنت متأكد من حذف المعلم "
+                              {teacher.firstName} {teacher.lastName}"؟ لا يمكن
+                              التراجع عن هذا الإجراء.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter className="flex-row-reverse sm:space-x-reverse space-x-2">
                             <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                            <AlertDialogAction 
+                            <AlertDialogAction
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                              onClick={() => handleDeleteClick(teacher.id)}
+                              onClick={() =>
+                                deleteMutation.mutate({ id: teacher.id })
+                              }
                             >
                               حذف
                             </AlertDialogAction>
