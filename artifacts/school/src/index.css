@@ -272,3 +272,17 @@
     inset: -1px;
   }
 }
+@media print {
+  body.report-mode aside,
+  body.report-mode header,
+  body.report-mode nav {
+    display: none !important;
+  }
+  body.report-mode main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body.report-mode {
+    background: white !important;
+  }
+}

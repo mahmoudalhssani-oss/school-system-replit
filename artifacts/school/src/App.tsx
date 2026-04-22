@@ -7,6 +7,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import Dashboard from "@/pages/Dashboard";
 import Students from "@/pages/Students";
 import StudentDetail from "@/pages/StudentDetail";
+import StudentReport from "@/pages/StudentReport";
 import Teachers from "@/pages/Teachers";
 import Subjects from "@/pages/Subjects";
 import Classes from "@/pages/Classes";
@@ -29,6 +30,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/students" component={Students} />
+        <Route path="/students/:id/report" component={StudentReport} />
         <Route path="/students/:id" component={StudentDetail} />
         <Route path="/teachers" component={Teachers} />
         <Route path="/subjects" component={Subjects} />

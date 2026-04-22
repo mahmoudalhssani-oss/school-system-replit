@@ -6,6 +6,7 @@ import { ar } from "date-fns/locale";
 import { motion } from "framer-motion";
 import { 
   ArrowRight, 
+  Printer,
   User, 
   Phone, 
   Mail, 
@@ -81,9 +82,13 @@ export default function StudentDetail() {
         <Button variant="outline" size="icon" onClick={() => setLocation("/students")}>
           <ArrowRight className="w-4 h-4" />
         </Button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-2xl font-bold tracking-tight">ملف الطالب: {student.firstName} {student.lastName}</h1>
         </div>
+        <Button onClick={() => setLocation(`/students/${studentId}/report`)}>
+          <Printer className="w-4 h-4 ml-2" />
+          بطاقة التقرير
+        </Button>
       </div>
 
       <Card>
