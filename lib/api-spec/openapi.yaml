@@ -1,36 +1,737 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: School Management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: dashboard
+  - name: students
+  - name: teachers
+  - name: subjects
+  - name: classes
+  - name: enrollments
+  - name: grades
+  - name: attendance
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
           content:
             application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Aggregate counts and key metrics
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+
+  /dashboard/grade-distribution:
+    get:
+      operationId: getGradeDistribution
+      tags: [dashboard]
+      summary: Student count grouped by grade level
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                type: array
+                items: { $ref: "#/components/schemas/GradeLevelCount" }
+
+  /dashboard/attendance-overview:
+    get:
+      operationId: getAttendanceOverview
+      tags: [dashboard]
+      summary: Attendance counts grouped by status (last 30 days)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AttendanceStatusCount" }
+
+  /dashboard/top-students:
+    get:
+      operationId: getTopStudents
+      tags: [dashboard]
+      summary: Top students by average grade
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TopStudent" }
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent enrollments and grades
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ActivityItem" }
+
+  /students:
+    get:
+      operationId: listStudents
+      tags: [students]
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: gradeLevel
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Student" }
+    post:
+      operationId: createStudent
+      tags: [students]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+  /students/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: getStudent
+      tags: [students]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDetail" }
+    put:
+      operationId: updateStudent
+      tags: [students]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+    delete:
+      operationId: deleteStudent
+      tags: [students]
+      responses:
+        "204": { description: Deleted }
+
+  /teachers:
+    get:
+      operationId: listTeachers
+      tags: [teachers]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Teacher" }
+    post:
+      operationId: createTeacher
+      tags: [teachers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeacherInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Teacher" }
+  /teachers/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: getTeacher
+      tags: [teachers]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Teacher" }
+    put:
+      operationId: updateTeacher
+      tags: [teachers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeacherInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Teacher" }
+    delete:
+      operationId: deleteTeacher
+      tags: [teachers]
+      responses:
+        "204": { description: Deleted }
+
+  /subjects:
+    get:
+      operationId: listSubjects
+      tags: [subjects]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Subject" }
+    post:
+      operationId: createSubject
+      tags: [subjects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubjectInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subject" }
+  /subjects/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: updateSubject
+      tags: [subjects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubjectInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subject" }
+    delete:
+      operationId: deleteSubject
+      tags: [subjects]
+      responses:
+        "204": { description: Deleted }
+
+  /classes:
+    get:
+      operationId: listClasses
+      tags: [classes]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ClassRoom" }
+    post:
+      operationId: createClass
+      tags: [classes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClassInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassRoom" }
+  /classes/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: getClass
+      tags: [classes]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassDetail" }
+    put:
+      operationId: updateClass
+      tags: [classes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClassInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassRoom" }
+    delete:
+      operationId: deleteClass
+      tags: [classes]
+      responses:
+        "204": { description: Deleted }
+
+  /enrollments:
+    get:
+      operationId: listEnrollments
+      tags: [enrollments]
+      parameters:
+        - in: query
+          name: classId
+          schema: { type: integer }
+        - in: query
+          name: studentId
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Enrollment" }
+    post:
+      operationId: createEnrollment
+      tags: [enrollments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnrollmentInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Enrollment" }
+  /enrollments/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: deleteEnrollment
+      tags: [enrollments]
+      responses:
+        "204": { description: Deleted }
+
+  /grades:
+    get:
+      operationId: listGrades
+      tags: [grades]
+      parameters:
+        - in: query
+          name: studentId
+          schema: { type: integer }
+        - in: query
+          name: subjectId
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Grade" }
+    post:
+      operationId: createGrade
+      tags: [grades]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GradeInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grade" }
+  /grades/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: updateGrade
+      tags: [grades]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GradeInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grade" }
+    delete:
+      operationId: deleteGrade
+      tags: [grades]
+      responses:
+        "204": { description: Deleted }
+
+  /attendance:
+    get:
+      operationId: listAttendance
+      tags: [attendance]
+      parameters:
+        - in: query
+          name: studentId
+          schema: { type: integer }
+        - in: query
+          name: classId
+          schema: { type: integer }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Attendance" }
+    post:
+      operationId: createAttendance
+      tags: [attendance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttendanceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attendance" }
+  /attendance/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: deleteAttendance
+      tags: [attendance]
+      responses:
+        "204": { description: Deleted }
+
 components:
   schemas:
     HealthStatus:
       type: object
       properties:
-        status:
-          type: string
-      required:
-        - status
+        status: { type: string }
+      required: [status]
 
+    DashboardSummary:
+      type: object
+      properties:
+        studentsCount: { type: integer }
+        teachersCount: { type: integer }
+        classesCount: { type: integer }
+        subjectsCount: { type: integer }
+        averageGrade: { type: number }
+        attendanceRate: { type: number }
+      required: [studentsCount, teachersCount, classesCount, subjectsCount, averageGrade, attendanceRate]
+
+    GradeLevelCount:
+      type: object
+      properties:
+        gradeLevel: { type: integer }
+        count: { type: integer }
+      required: [gradeLevel, count]
+
+    AttendanceStatusCount:
+      type: object
+      properties:
+        status: { type: string }
+        count: { type: integer }
+      required: [status, count]
+
+    TopStudent:
+      type: object
+      properties:
+        studentId: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        gradeLevel: { type: integer }
+        averageScore: { type: number }
+      required: [studentId, firstName, lastName, gradeLevel, averageScore]
+
+    ActivityItem:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [enrollment, grade] }
+        description: { type: string }
+        timestamp: { type: string, format: date-time }
+      required: [id, type, description, timestamp]
+
+    Student:
+      type: object
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        gender: { type: string }
+        dateOfBirth: { type: string, format: date }
+        gradeLevel: { type: integer }
+        address: { type: string, nullable: true }
+        guardianName: { type: string, nullable: true }
+        guardianPhone: { type: string, nullable: true }
+        enrollmentDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+      required: [id, firstName, lastName, gender, dateOfBirth, gradeLevel, enrollmentDate, createdAt]
+
+    StudentDetail:
+      allOf:
+        - $ref: "#/components/schemas/Student"
+        - type: object
+          properties:
+            classes:
+              type: array
+              items: { $ref: "#/components/schemas/ClassRoom" }
+            grades:
+              type: array
+              items: { $ref: "#/components/schemas/Grade" }
+            attendance:
+              type: array
+              items: { $ref: "#/components/schemas/Attendance" }
+
+    StudentInput:
+      type: object
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        gender: { type: string, enum: [male, female] }
+        dateOfBirth: { type: string, format: date }
+        gradeLevel: { type: integer, minimum: 1, maximum: 12 }
+        address: { type: string, nullable: true }
+        guardianName: { type: string, nullable: true }
+        guardianPhone: { type: string, nullable: true }
+        enrollmentDate: { type: string, format: date }
+      required: [firstName, lastName, gender, dateOfBirth, gradeLevel, enrollmentDate]
+
+    Teacher:
+      type: object
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        specialty: { type: string }
+        hireDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+      required: [id, firstName, lastName, specialty, hireDate, createdAt]
+
+    TeacherInput:
+      type: object
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        specialty: { type: string, minLength: 1 }
+        hireDate: { type: string, format: date }
+      required: [firstName, lastName, specialty, hireDate]
+
+    Subject:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        code: { type: string }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, code, createdAt]
+
+    SubjectInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        code: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+      required: [name, code]
+
+    ClassRoom:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        gradeLevel: { type: integer }
+        room: { type: string, nullable: true }
+        teacherId: { type: integer, nullable: true }
+        teacherName: { type: string, nullable: true }
+        subjectId: { type: integer, nullable: true }
+        subjectName: { type: string, nullable: true }
+        studentCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, gradeLevel, studentCount, createdAt]
+
+    ClassDetail:
+      allOf:
+        - $ref: "#/components/schemas/ClassRoom"
+        - type: object
+          properties:
+            students:
+              type: array
+              items: { $ref: "#/components/schemas/Student" }
+
+    ClassInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        gradeLevel: { type: integer, minimum: 1, maximum: 12 }
+        room: { type: string, nullable: true }
+        teacherId: { type: integer, nullable: true }
+        subjectId: { type: integer, nullable: true }
+      required: [name, gradeLevel]
+
+    Enrollment:
+      type: object
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        classId: { type: integer }
+        studentName: { type: string }
+        className: { type: string }
+        enrolledAt: { type: string, format: date-time }
+      required: [id, studentId, classId, studentName, className, enrolledAt]
+
+    EnrollmentInput:
+      type: object
+      properties:
+        studentId: { type: integer }
+        classId: { type: integer }
+      required: [studentId, classId]
+
+    Grade:
+      type: object
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        subjectId: { type: integer }
+        studentName: { type: string }
+        subjectName: { type: string }
+        score: { type: number }
+        maxScore: { type: number }
+        term: { type: string }
+        notes: { type: string, nullable: true }
+        recordedAt: { type: string, format: date-time }
+      required: [id, studentId, subjectId, studentName, subjectName, score, maxScore, term, recordedAt]
+
+    GradeInput:
+      type: object
+      properties:
+        studentId: { type: integer }
+        subjectId: { type: integer }
+        score: { type: number, minimum: 0 }
+        maxScore: { type: number, minimum: 1 }
+        term: { type: string, enum: [first, second, third, final] }
+        notes: { type: string, nullable: true }
+      required: [studentId, subjectId, score, maxScore, term]
+
+    Attendance:
+      type: object
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        classId: { type: integer }
+        studentName: { type: string }
+        className: { type: string }
+        date: { type: string, format: date }
+        status: { type: string, enum: [present, absent, late, excused] }
+        notes: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, studentId, classId, studentName, className, date, status, createdAt]
+
+    AttendanceInput:
+      type: object
+      properties:
+        studentId: { type: integer }
+        classId: { type: integer }
+        date: { type: string, format: date }
+        status: { type: string, enum: [present, absent, late, excused] }
+        notes: { type: string, nullable: true }
+      required: [studentId, classId, date, status]
